@@ -23,6 +23,7 @@ import { BodyMap } from './BodyMap';
 import { FindingGauge } from './FindingGauge';
 import { ReportExportModal } from './ReportExportModal';
 import { PrintReportSheet } from './PrintReportSheet';
+import { ShareSummaryModal } from './ShareSummaryModal';
 import {
   ExplainerTarget,
   TopicExplainerSheet,
@@ -113,6 +114,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Full PDF / Print Export Modal & A4 Print Payload
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [customPrintPayload, setCustomPrintPayload] = useState<PdfReportPayload | null>(null);
 
   const isCombinedMode = Boolean(combinedData && combinedData.scans.length > 0);
@@ -440,34 +442,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     setShowExportModal(true);
   };
 
-  const handleShareReport = async () => {
-    const abnormalLines = abnormalFindings
-      .slice(0, 6)
-      .map((f) => {
-        const name = f.translations?.[currentLanguage]?.name || f.name;
-        const src = f.source_label ? ` [${f.source_label}]` : '';
-        return `- ${name}: ${f.value} ${f.unit || ''} (${f.status.toUpperCase()})${src}`;
-      })
-      .join('\n');
-    const summaryText = `${displayReportType}\n${displaySeverityReason}\n${abnormalLines ? `\n${abnormalLines}\n` : ''}\n${t.permanentFooter}\n\n— ${t.shareSignOff}`;
-
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: displayReportType, text: summaryText });
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(summaryText);
-        setSaveToast(
-          currentLanguage === 'hi'
-            ? 'सारांश कॉपी हो गया!'
-            : currentLanguage === 'or'
-            ? 'ସାରାଂଶ କପି ହୋଇଗଲା!'
-            : 'Summary copied!'
-        );
-        setTimeout(() => setSaveToast(null), 2500);
-      }
-    } catch {
-      // User cancelled share
-    }
+  const handleShareReport = () => {
+    setShowShareModal(true);
   };
 
   const handleNextLanguage = () => {
@@ -869,14 +845,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       )}
 
-      {/* TWO ROUND BUTTONS (Read aloud & Save) + MORE DETAILS BUTTON */}
+      {/* ROUND QUICK BUTTONS (Read aloud, Save, Share summary) + MORE DETAILS BUTTON */}
       <div className="space-y-5 pt-1 print:hidden">
-        <div className="flex items-center justify-center gap-12">
+        <div className="flex items-start justify-center gap-6 sm:gap-10">
           {speechService.isAvailable() && (
             <button
               type="button"
               onClick={handleToggleReadAloud}
-              className="flex flex-col items-center gap-2"
+              className="flex flex-col items-center gap-2 min-w-[76px]"
             >
               <span
                 className={`w-16 h-16 rounded-full flex items-center justify-center shadow-[var(--shadow-card)] transition ${
@@ -887,7 +863,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               >
                 {isSpeaking ? <VolumeX className="w-7 h-7" /> : <Volume2 className="w-7 h-7" />}
               </span>
-              <span className="text-base font-bold text-[var(--color-text)]">
+              <span className="text-sm sm:text-base font-bold text-[var(--color-text)] whitespace-nowrap">
                 {isSpeaking ? 'Stop' : 'Read aloud'}
               </span>
             </button>
@@ -896,7 +872,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <button
             type="button"
             onClick={handleSaveReport}
-            className="flex flex-col items-center gap-2"
+            className="flex flex-col items-center gap-2 min-w-[76px]"
           >
             <span
               className={`w-16 h-16 rounded-full flex items-center justify-center shadow-[var(--shadow-card)] transition ${
@@ -911,7 +887,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <Bookmark className="w-7 h-7" />
               )}
             </span>
-            <span className="text-base font-bold text-[var(--color-text)]">
+            <span className="text-sm sm:text-base font-bold text-[var(--color-text)] whitespace-nowrap">
               {isCombinedMode && selectedScanIndex === 'all'
                 ? combinedData?.groupId
                   ? 'Saved'
@@ -919,6 +895,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 : isSaved
                 ? 'Saved'
                 : 'Save'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShareReport}
+            className="flex flex-col items-center gap-2 min-w-[76px]"
+          >
+            <span className="w-16 h-16 rounded-full flex items-center justify-center shadow-[var(--shadow-card)] bg-[var(--color-surface)] text-[var(--color-brand)] hover:bg-[var(--color-surface-subtle)] transition">
+              <Share2 className="w-7 h-7" />
+            </span>
+            <span className="text-sm sm:text-base font-bold text-[var(--color-text)] whitespace-nowrap">
+              {currentLanguage === 'hi'
+                ? 'भेजें'
+                : currentLanguage === 'or'
+                ? 'ପଠାନ୍ତୁ'
+                : 'Share'}
             </span>
           </button>
         </div>
@@ -1231,6 +1224,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
         initialLanguage={currentLanguage}
         onPrintPayloadReady={(p) => setCustomPrintPayload(p)}
         onClose={() => setShowExportModal(false)}
+      />
+    )}
+
+    {/* 1-Tap Family / Caregiver Summary Share Modal */}
+    {showShareModal && (
+      <ShareSummaryModal
+        source={{
+          kind: 'report',
+          report: activeViewReport,
+          combinedData: isCombinedMode && selectedScanIndex === 'all' ? combinedData : null,
+        }}
+        initialLanguage={currentLanguage}
+        onClose={() => setShowShareModal(false)}
       />
     )}
     </>

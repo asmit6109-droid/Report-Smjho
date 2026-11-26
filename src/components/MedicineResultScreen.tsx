@@ -18,6 +18,7 @@ import {
 import { MedicineChatModal } from './medicine/MedicineChatModal';
 import { MedicineVisualBadge } from './medicine/MedicineVisual';
 import { BodyMap } from './BodyMap';
+import { ShareSummaryModal } from './ShareSummaryModal';
 import { getClientDeviceId } from '../utils/uploadJob';
 import {
   computeTranslationCacheKey,
@@ -91,6 +92,7 @@ export const MedicineResultScreen: React.FC<MedicineResultScreenProps> = ({
   const [linkError, setLinkError] = useState<string | null>(null);
   const [showChatModal, setShowChatModal] = useState(false);
   const [showBodyMapModal, setShowBodyMapModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   const visual = useMemo(
     () => resolveMedicineVisual(medicine, currentLanguage),
@@ -287,23 +289,8 @@ export const MedicineResultScreen: React.FC<MedicineResultScreenProps> = ({
     setTimeout(() => setToastMsg(null), 2000);
   };
 
-  const handleShare = async () => {
-    const shareSignOff = translations[currentLanguage].shareSignOff;
-    const summaryText = `${displayBrand}${displaySalt ? ` (${displaySalt})` : ''}\n${mt.whatIsItFor}: ${displayPurpose}\n${mt.howToTake}: ${displayHowToTake}\n\n${mt.medicineFooter}\n\n— ${shareSignOff}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: displayBrand,
-          text: summaryText,
-        });
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(summaryText);
-        setToastMsg(mt.copiedToast);
-        setTimeout(() => setToastMsg(null), 2000);
-      }
-    } catch {
-      // User cancelled share cleanly
-    }
+  const handleShare = () => {
+    setShowShareModal(true);
   };
 
   const handleCycleLanguage = () => {
@@ -1067,6 +1054,14 @@ export const MedicineResultScreen: React.FC<MedicineResultScreenProps> = ({
             />
           </div>
         </div>
+      )}
+      {/* 1-Tap Family / Caregiver Summary Share Modal */}
+      {showShareModal && (
+        <ShareSummaryModal
+          source={{ kind: 'medicine', medicine }}
+          initialLanguage={currentLanguage}
+          onClose={() => setShowShareModal(false)}
+        />
       )}
     </div>
   );
